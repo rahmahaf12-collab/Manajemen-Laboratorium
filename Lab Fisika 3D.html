@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Fisika 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE: tenang, rapi, seperti lembar denah sekolah yang dicetak ulang dalam 3D
+   IDEA: maket arsitektur di atas meja — denah asli diangkat menjadi ruang nyata
+   PICTURE: model 3D interaktif lab 13 × 9 m, mengisi layar pertama
+   COLOUR and TYPE: krem denah, cokelat legenda, biru garis ukur; Fira Sans tebal seperti judul denah
+   LAYOUT: judul ringkas, kanvas besar dengan tombol tampilan, legenda di samping (bertumpuk di ponsel) */
+:root{color-scheme:light dark;--bg:light-dark(#fbf4ea,#1c1712);--panel:light-dark(#f4e8d6,#272019);--ink:light-dark(#2a2118,#f1e6d6);--brown:light-dark(#7a4a1e,#e3b688);--navy:light-dark(#34506f,#9db8d6);--line:light-dark(#e3d3bb,#3a3026);--scene:light-dark(#f3ebde,#241e18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Fira Sans",system-ui,sans-serif;overflow-x:clip}
+header{padding:clamp(18px,3vw,32px) max(4vw,16px) 12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+h1{margin:0;font-size:clamp(24px,3.4vw,40px);line-height:1.05;font-weight:700;text-wrap:balance}
+header p{margin:4px 0 0;color:var(--brown);font-weight:600}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;padding:0 max(4vw,16px) 32px}
+.fig{position:relative;min-height:420px;height:min(76vh,780px);border-radius:18px;overflow:hidden;background:var(--scene);border:1px solid var(--line)}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.bar button{pointer-events:auto}
+button{font:600 15px/1 "Fira Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);cursor:pointer;backdrop-filter:blur(6px)}
+button[aria-pressed=true]{background:var(--brown);color:var(--bg);border-color:var(--brown)}
+button:focus-visible,.leg button:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.tip{position:absolute;pointer-events:none;padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transform:translate(-50%,-130%);transition:opacity .12s}
+.hint{position:absolute;top:12px;left:12px;font-size:13px;color:var(--brown);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:6px 10px;border-radius:8px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--brown)}
+aside{background:var(--panel);border-radius:18px;padding:18px 16px;align-self:start}
+aside h2{margin:0 0 4px;font-size:20px;color:var(--brown)}
+aside p{margin:0 0 12px;font-size:14px}
+.leg{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.leg button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-height:44px;padding:4px 8px;border-radius:10px;cursor:pointer}
+.leg button:hover{background:color-mix(in srgb,var(--brown) 12%,transparent)}
+.sw{width:28px;height:20px;border-radius:4px;border:1px solid rgba(0,0,0,.25)}
+.leg b{display:block;font-weight:600;font-size:15px;line-height:1.2}
+.leg small{display:block;font-size:13px;color:var(--brown)}
+.note{font-size:13px;color:var(--brown);margin-top:12px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.fig{height:62vh}aside .leg{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
+@media(max-width:600px){.fig{height:58vh;min-height:360px}button{font-size:14px;padding:0 12px}.hint{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Denah Laboratorium Fisika SMAN 10 Bandung</h1>
+    <p>Model 3D dari denah asli · lab utama 9 × 9 m · tiga ruang 4 × 3 m</p>
+  </div>
+</header>
+<div class="wrap">
+  <div class="fig" id="fig">
+    <div class="hint">Seret untuk memutar · gulir/cubit untuk zoom · klik kanan/dua jari untuk geser</div>
+    <div class="tip" id="tip"></div>
+    <div class="bar">
+      <button id="v3d" aria-pressed="true">3D</button>
+      <button id="vtop" aria-pressed="false">Denah (atas)</button>
+      <button id="veye" aria-pressed="false">Pandangan siswa</button>
+      <button id="twall" aria-pressed="false">Dinding rendah</button>
+      <button id="tlab" aria-pressed="true">Label &amp; ukuran</button>
+      <button id="trot" aria-pressed="false">Putar otomatis</button>
+    </div>
+  </div>
+  <aside>
+    <h2>Keterangan</h2>
+    <p>Klik salah satu benda untuk menyorotnya di model.</p>
+    <ul class="leg" id="leg"></ul>
+    <p class="note">Posisi dan ukuran diambil langsung dari denah. Tinggi dinding (3 m) dan tinggi perabot adalah perkiraan standar karena denah 2D tidak mencantumkannya.</p>
+  </aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const fig=document.getElementById('fig'),tip=document.getElementById('tip');
+const LEG=[
+ ['Meja Persiapan','#f4ead6','2,8 × 0,6 m · 10 meja praktikum'],
+ ['Kursi Siswa','#c8763b','50 kursi'],
+ ['Meja Guru','#ddd3c8','dengan kursi guru'],
+ ['Papan Tulis','#ffffff','lebar 5 m'],
+ ['Jendela','#7b5a3a','dinding utara & selatan'],
+ ['Pintu','#c99d6a','5 daun pintu'],
+ ['Loker','#f2dfae','dinding utara lab'],
+ ['Meja Keramik','#f7f7f4','lab & ruang persiapan'],
+ ['Westafel','#9aa3ab','di meja keramik lab'],
+ ['Lemari Abu','#5a5a5a','ruang alat'],
+ ['Lemari Kayu','#a8743f','4 lemari, ruang alat'],
+ ['Meja Penyimpanan','#d8bfaa','3 meja, ruang alat'],
+ ['Loker Penyimpanan','#f2dfae','ruang alat'],
+ ['Tempat Alat','#7d8590','ruang alat'],
+ ['Lemari Gantung','#c9a274','ruang persiapan'],
+];
+document.getElementById('leg').innerHTML=LEG.map(([n,c,s])=>`<li><button data-n="${n}"><span class="sw" style="background:${c}"></span><span><b>${n}</b><small>${s}</small></span></button></li>`).join('');
+
+if(typeof THREE==='undefined'||!THREE.OrbitControls){
+  fig.insertAdjacentHTML('beforeend','<div class="msg">Model 3D tidak dapat dimuat. Periksa koneksi internet lalu muat ulang halaman.</div>');
+} else {
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled=true;
+fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,0.1,200);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-0.03;controls.minDistance=2;controls.maxDistance=45;
+const CX=2.5,CZ=4.5,H=3,T=0.15;
+const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),100);
+const reg={};
+const setBg=()=>{const c=getComputedStyle(fig).backgroundColor;scene.background=new THREE.Color(c);ground.material.color=new THREE.Color(c).offsetHSL(0,0,-0.03)};
+
+scene.add(new THREE.HemisphereLight(0xffffff,0xcbb89c,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);
+sun.position.set(-6,16,14);sun.target.position.set(CX,0,CZ);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:50});sun.shadow.bias=-0.0006;
+scene.add(sun,sun.target);
+
+function box(x0,x1,z0,z1,y0,h,color,name,o={}){
+  const m=new THREE.MeshStandardMaterial({color,roughness:o.rough??0.75,metalness:o.metal??0,transparent:!!o.op,opacity:o.op??1,side:o.clip?THREE.DoubleSide:THREE.FrontSide,clippingPlanes:o.clip?[clip]:null});
+  const g=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),h,Math.abs(z1-z0)),m);
+  g.position.set((x0+x1)/2,y0+h/2,(z0+z1)/2);
+  g.castShadow=!o.op;g.receiveShadow=true;
+  if(name){g.userData.name=name;(reg[name]=reg[name]||[]).push(g)}
+  scene.add(g);return g;
+}
+function cyl(r,h,x,y,z,color,name){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,20),new THREE.MeshStandardMaterial({color,roughness:.6}));
+  m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;
+  if(name){m.userData.name=name;(reg[name]=reg[name]||[]).push(m)}
+  scene.add(m);return m;
+}
+
+/* Lantai keramik */
+const tc=document.createElement('canvas');tc.width=tc.height=128;
+{const x=tc.getContext('2d');x.fillStyle='#f1e6d4';x.fillRect(0,0,128,128);x.strokeStyle='#d9c9b1';x.lineWidth=3;x.strokeRect(0,0,128,128)}
+const tex=new THREE.CanvasTexture(tc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(26,18);tex.anisotropy=8;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(13,9),new THREE.MeshStandardMaterial({map:tex,roughness:.9}));
+floor.rotation.x=-Math.PI/2;floor.position.set(2.5,0.001,4.5);floor.receiveShadow=true;scene.add(floor);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0xe9dfcf,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.position.set(CX,-0.01,CZ);ground.receiveShadow=true;scene.add(ground);
+
+/* Dinding, pintu, jendela */
+const WALL='#fbf8f2',CAP='#2b2b2b',FRAME='#7b5a3a';
+function seg(ax,a,b,c,y0,y1){ if(b-a<0.001)return;
+  if(ax==='x'){box(a,b,c-T/2,c+T/2,y0,y1-y0,WALL,null,{clip:1});if(y1===H)box(a,b,c-T/2,c+T/2,H,0.04,CAP,null,{clip:1})}
+  else{box(c-T/2,c+T/2,a,b,y0,y1-y0,WALL,null,{clip:1});if(y1===H)box(c-T/2,c+T/2,a,b,H,0.04,CAP,null,{clip:1})}}
+function wall(ax,c,s0,s1,ops=[]){
+  let cur=s0;
+  for(const o of ops){ seg(ax,cur,o.a,c,0,H);
+    if(o.t==='d'){seg(ax,o.a,o.b,c,2.1,H)}
+    else{ seg(ax,o.a,o.b,c,0,0.9);seg(ax,o.a,o.b,c,2.2,H);
+      const R=(a,b,y0,h,col,nm,op)=>ax==='x'?box(a,b,c-0.03,c+0.03,y0,h,col,nm,{clip:1,op}):box(c-0.03,c+0.03,a,b,y0,h,col,nm,{clip:1,op});
+      R(o.a,o.b,0.9,1.3,'#bcd8ea','Jendela',0.35);
+      R(o.a,o.b,0.88,0.06,FRAME,'Jendela');R(o.a,o.b,2.16,0.06,FRAME,'Jendela');
+      const n=Math.max(2,Math.round((o.b-o.a)/0.9));
+      for(let i=0;i<=n;i++){const p=o.a+(o.b-o.a)*i/n;R(Math.max(o.a,p-0.03),Math.min(o.b,p+0.03),0.9,1.3,FRAME,'Jendela')}
+    }
+    cur=o.b;}
+  seg(ax,cur,s1,c,0,H);
+}
+wall('x',0,-4,0,[{a:-3.81,b:-0.97,t:'w'}]);
+wall('x',0,0,9,[{a:0.4,b:1.22,t:'d'},{a:1.66,b:5.67,t:'w'},{a:5.8,b:7.42,t:'d'}]);
+wall('x',9,-4,0);
+wall('x',9,0,9,[{a:0.25,b:7.7,t:'w'}]);
+wall('z',-4,0,9);
+wall('z',9,0,9);
+wall('z',0,0,9,[{a:2.0,b:2.95,t:'d'},{a:6.15,b:7.0,t:'d'}]);
+wall('x',3,-4,0);
+wall('x',6,-4,0,[{a:-1.86,b:-0.92,t:'d'}]);
+
+const DOOR='#c99d6a';
+function leaf(hx,hz,dx,dz,len){
+  if(dx)box(hx,hx+dx*len,hz-0.025,hz+0.025,0,2.05,DOOR,'Pintu',{clip:1});
+  else box(hx-0.025,hx+0.025,hz,hz+dz*len,0,2.05,DOOR,'Pintu',{clip:1});
+}
+const arcMat=new THREE.LineBasicMaterial({color:0x2b2b2b});
+function arc(hx,hz,r,t0,t1){const p=[];for(let i=0;i<=24;i++){const t=(t0+(t1-t0)*i/24)*Math.PI/180;p.push(new THREE.Vector3(hx+r*Math.cos(t),0.012,hz+r*Math.sin(t)))}
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),arcMat))}
+leaf(0.4,0,0,-1,0.82);arc(0.4,0,0.82,-90,0);
+leaf(5.8,0,0,-1,0.81);arc(5.8,0,0.81,-90,0);
+leaf(7.42,0,0,-1,0.81);arc(7.42,0,0.81,180,270);
+leaf(0,2.95,-1,0,0.95);arc(0,2.95,0.95,180,270);
+leaf(0,6.15,-1,0,0.85);arc(0,6.15,0.85,90,180);
+leaf(-0.92,6,0,-1,0.94);arc(-0.92,6,0.94,180,270);
+box(5.13,5.8,-0.26,-0.08,0,0.12,'#e6dccd',null);box(7.42,8.1,-0.26,-0.08,0,0.12,'#e6dccd',null);
+
+/* Lab utama: meja persiapan & kursi */
+function studentTable(cx,cz){
+  const N='Meja Persiapan';
+  box(cx-0.3,cx+0.3,cz-1.4,cz+1.4,0.78,0.05,'#f4ead6',N);
+  box(cx-0.3,cx-0.25,cz-1.4,cz+1.4,0.74,0.09,'#b8642a',N);
+  box(cx-0.3,cx+0.3,cz-1.4,cz-1.28,0,0.78,'#5e534a',N);
+  box(cx-0.3,cx+0.3,cz+1.28,cz+1.4,0,0.78,'#5e534a',N);
+  box(cx-0.04,cx+0.04,cz-1.28,cz+1.28,0.25,0.06,'#5e534a',N);
+}
+function stool(x,z){const N='Kursi Siswa';cyl(0.17,0.05,x,0.46,z,'#c8763b',N);cyl(0.03,0.46,x,0,z,'#6a4a33',N);cyl(0.13,0.02,x,0,z,'#6a4a33',N)}
+const T1=[2.34,3.47,4.61,5.75,6.88],C1=[1.78,2.91,4.05,5.23,6.33],Z1=[1.52,1.95,2.39,2.83,3.27];
+const T2=[2.34,3.47,4.61,5.75,6.88],C2=[1.78,2.91,4.05,5.23,6.33],Z2=[5.25,5.67,6.09,6.52,6.94];
+T1.forEach(x=>studentTable(x,2.41));T2.forEach(x=>studentTable(x,6.16));
+C1.forEach(x=>Z1.forEach(z=>stool(x,z)));C2.forEach(x=>Z2.forEach(z=>stool(x,z)));
+
+/* Meja guru & kursi */
+box(7.31,7.86,4.89,5.86,0.72,0.04,'#ddd3c8','Meja Guru');
+[[7.34,4.92],[7.83,4.92],[7.34,5.83],[7.83,5.83]].forEach(([x,z])=>box(x-0.03,x+0.03,z-0.03,z+0.03,0,0.72,'#8b7d70','Meja Guru'));
+box(7.31,7.86,4.92,5.83,0.5,0.22,'#cfc3b6','Meja Guru');
+cyl(0.22,0.06,8.12,0.45,5.39,'#c8a06a','Meja Guru');cyl(0.035,0.45,8.12,0,5.39,'#555','Meja Guru');
+box(8.3,8.36,5.17,5.61,0.5,0.55,'#c8a06a','Meja Guru');
+
+/* Papan tulis 5 m */
+box(8.89,8.925,1.92,6.92,0.9,1.2,'#9aa3ab','Papan Tulis',{clip:1});
+box(8.87,8.9,1.97,6.87,0.95,1.1,'#ffffff','Papan Tulis',{clip:1,rough:.3});
+box(8.8,8.925,1.92,6.92,0.88,0.04,'#9aa3ab','Papan Tulis',{clip:1});
+
+/* Loker dinding utara lab */
+function cells(x0,x1,z0,z1,h,n,col,name,axis='x'){
+  for(let i=0;i<n;i++){
+    if(axis==='x'){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n;box(a+0.008,b-0.008,z0,z1,0,h,col,name)}
+    else{const a=z0+(z1-z0)*i/n,b=z0+(z1-z0)*(i+1)/n;box(x0,x1,a+0.008,b-0.008,0,h,col,name)}
+  }
+}
+cells(1.73,3.48,0.08,0.45,0.9,5,'#f2dfae','Loker');cells(3.48,5.23,0.08,0.45,0.9,5,'#f2dfae','Loker');
+
+/* Meja keramik + westafel */
+function ceramic(x0,x1,z0,z1,n){
+  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n;
+    box(a+0.01,b-0.01,z0,z1,0,0.86,'#f7f7f4','Meja Keramik',{rough:.4});}
+  box(x0,x1,z0-0.02,z1,0.86,0.04,'#ececea','Meja Keramik',{rough:.3});
+}
+ceramic(0.08,8.92,8.4,8.92,11);
+ceramic(-3.92,-0.08,8.45,8.92,6);
+box(0.98,1.46,8.5,8.82,0.88,0.03,'#9aa3ab','Westafel',{metal:.5,rough:.3});
+box(1.04,1.40,8.55,8.77,0.86,0.04,'#6f7880','Westafel',{metal:.5,rough:.3});
+cyl(0.015,0.25,1.22,0.9,8.84,'#b8bec4','Westafel');box(1.2,1.24,8.72,8.85,1.13,0.025,'#b8bec4','Westafel');
+
+/* Ruang alat */
+cells(-3.93,-3.6,3.08,4.86,1.9,4,'#a8743f','Lemari Kayu','z');
+box(-3.93,-3.5,4.9,5.95,0,2.0,'#5a5a5a','Lemari Abu');
+box(-3.52,-3.49,5.0,5.85,0.9,0.25,'#2b2b2b','Lemari Abu');
+box(-3.0,-2.56,3.08,3.52,0,0.8,'#d8bfaa','Meja Penyimpanan');
+box(-3.05,-2.06,5.45,5.95,0,0.8,'#ddd3c8','Meja Penyimpanan');
+box(-0.69,-0.1,4.0,5.1,0,0.9,'#7a5432','Meja Penyimpanan');
+cells(-2.53,-0.08,3.08,3.48,1.0,6,'#f2dfae','Loker Penyimpanan');
+box(-0.66,-0.12,5.16,5.92,0,1.3,'#7d8590','Tempat Alat');
+
+/* Ruang persiapan */
+box(-3.93,-3.65,6.64,8.25,1.4,0.8,'#c9a274','Lemari Gantung',{clip:1});
+
+/* Label ruang & ukuran */
+const labels=new THREE.Group();scene.add(labels);
+function sprite(text,x,y,z,kind){
+  const c=document.createElement('canvas'),k=c.getContext('2d'),fs=56;
+  k.font=`700 ${fs}px "Fira Sans",sans-serif`;const w=k.measureText(text).width+48;
+  c.width=Math.ceil(w);c.height=fs+36;k.font=`700 ${fs}px "Fira Sans",sans-serif`;
+  if(kind==='room'){k.fillStyle='#ffe94d';k.beginPath();k.roundRect?k.roundRect(0,0,c.width,c.height,20):k.rect(0,0,c.width,c.height);k.fill();k.fillStyle='#3b2a12'}
+  else{k.fillStyle='rgba(251,244,234,.92)';k.beginPath();k.roundRect?k.roundRect(0,0,c.width,c.height,18):k.rect(0,0,c.width,c.height);k.fill();k.fillStyle='#34506f'}
+  k.textBaseline='middle';k.textAlign='center';k.fillText(text,c.width/2,c.height/2+2);
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));
+  const sc=kind==='room'?0.0075:0.0062;s.scale.set(c.width*sc,c.height*sc,1);s.position.set(x,y,z);s.renderOrder=10;labels.add(s);
+}
+const dimMat=new THREE.LineBasicMaterial({color:0x34506f});
+function dim(x0,z0,x1,z1,text,y=0.03){
+  const P=(x,z)=>new THREE.Vector3(x,y,z),dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz),nx=-dz/L*0.15,nz=dx/L*0.15;
+  [[P(x0,z0),P(x1,z1)],[P(x0-nx,z0-nz),P(x0+nx,z0+nz)],[P(x1-nx,z1-nz),P(x1+nx,z1+nz)]].forEach(p=>labels.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),dimMat)));
+  sprite(text,(x0+x1)/2,y+0.35,(z0+z1)/2,'dim');
+}
+sprite('Ruang Laboran',-2,2.3,1.5,'room');sprite('Ruang Alat',-2,2.3,4.5,'room');sprite('Ruang Persiapan',-2,2.3,7.5,'room');
+dim(0,-1.1,9,-1.1,'9 m');dim(-4,-1.1,0,-1.1,'4 m');dim(0,10,9,10,'9 m');dim(-4,10,0,10,'4 m');
+dim(-5,0,-5,3,'3 m');dim(-5,3,-5,6,'3 m');dim(-5,6,-5,9,'3 m');dim(10,0,10,9,'9 m');
+dim(0.08,4.31,2.04,4.31,'2 m');dim(6.8,3.81,6.8,4.81,'1 m');dim(7.28,1.6,8.88,1.6,'1,6 m');
+
+/* Kamera */
+const views={'3d':[[CX-6,12.5,CZ+12.5],[CX,0,CZ]],top:[[CX,23,CZ+0.001],[CX,0,CZ]],eye:[[1.1,1.25,4.3],[8.9,1.3,4.4]]};
+let anim=null;
+function go(v,instant){const [p,t]=views[v];const P=new THREE.Vector3(...p),Tg=new THREE.Vector3(...t);
+  if(instant){camera.position.copy(P);controls.target.copy(Tg);return}
+  anim={p0:camera.position.clone(),t0:controls.target.clone(),P,Tg,s:performance.now()};}
+go('3d',true);
+
+const btn=id=>document.getElementById(id);
+const vbtns=['v3d','vtop','veye'];
+function pick(id,v){vbtns.forEach(b=>btn(b).setAttribute('aria-pressed',b===id));go(v)}
+btn('v3d').onclick=()=>pick('v3d','3d');btn('vtop').onclick=()=>pick('vtop','top');btn('veye').onclick=()=>pick('veye','eye');
+btn('twall').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);clip.constant=on?1.05:100};
+btn('tlab').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);labels.visible=on};
+btn('trot').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);controls.autoRotate=on;controls.autoRotateSpeed=1.2};
+
+/* Sorot dari keterangan & hover */
+let flash=null;
+function glow(name,v){(reg[name]||[]).forEach(m=>m.material.emissive.setHex(v))}
+document.getElementById('leg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(flash){glow(flash.n,0);clearTimeout(flash.t)}
+  const n=b.dataset.n;glow(n,0xb8642a);flash={n,t:setTimeout(()=>{glow(n,0);flash=null},1800)};});
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hover=null;
+const pickables=Object.values(reg).flat();
+renderer.domElement.addEventListener('pointermove',e=>{
+  const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects(pickables,false).find(h=>!(clip.constant<50&&h.point.y>clip.constant));
+  const n=hit?hit.object.userData.name:null;
+  if(n!==hover){if(hover&&(!flash||flash.n!==hover))glow(hover,0);hover=n;if(n)glow(n,0x3a2a10)}
+  tip.style.opacity=n?1:0;if(n){tip.textContent=n;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px'}
+});
+renderer.domElement.addEventListener('pointerleave',()=>{if(hover&&(!flash||flash.n!==hover))glow(hover,0);hover=null;tip.style.opacity=0});
+
+const ro=new ResizeObserver(()=>{const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});
+ro.observe(fig);
+setBg();
+const mo=new MutationObserver(setBg);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',setBg);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(now){
+  if(anim){const k=reduce?1:Math.min(1,(now-anim.s)/900),e=k<.5?2*k*k:1-(-2*k+2)**2/2;
+    camera.position.lerpVectors(anim.p0,anim.P,e);controls.target.lerpVectors(anim.t0,anim.Tg,e);if(k>=1)anim=null;}
+  controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>
